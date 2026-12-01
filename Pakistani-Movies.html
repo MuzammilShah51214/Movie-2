@@ -187,6 +187,55 @@
     background: rgba(6, 6, 10, 0.85);
     border-radius: 0 0 12px 12px;
   }
+
+  /* ===== PAGINATION (SEE MORE / BACK) CONTROLS ===== */
+  .pagination-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 28px 0 12px;
+  }
+
+  .page-nav-btn {
+    padding: 11px 24px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: linear-gradient(135deg, #00e0ff 0%, #a855f7 100%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(0, 224, 255, 0.35), 0 0 28px rgba(168, 85, 247, 0.25);
+    transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .page-nav-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 0 22px rgba(0, 224, 255, 0.6), 0 0 38px rgba(168, 85, 247, 0.45);
+  }
+
+  .page-nav-btn.back-btn {
+    background: rgba(20, 20, 32, 0.95);
+    border: 1px solid rgba(0, 224, 255, 0.5);
+    color: #00e0ff;
+    box-shadow: 0 0 12px rgba(0, 224, 255, 0.2);
+  }
+
+  .page-nav-btn:disabled {
+    display: none;
+  }
+
+  .page-info-badge {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
   </style> 
 </head>
 <body>
@@ -285,6 +334,17 @@
 
   <!-- ===== STREAM GRID (Loaded from https://muzammilshah51214.github.io/Movie-2/) ===== -->
   <div class="stream-options" id="movieGrid"></div>
+
+  <!-- ===== SEE MORE & BACK BUTTONS ===== -->
+  <div class="pagination-bar" id="paginationBar">
+    <button type="button" class="page-nav-btn back-btn" id="backPageBtn" onclick="prevMoviePage()" disabled>
+      ← Back
+    </button>
+    <span class="page-info-badge" id="pageInfo">Page 1</span>
+    <button type="button" class="page-nav-btn" id="seeMoreBtn" onclick="nextMoviePage()" disabled>
+      See More →
+    </button>
+  </div>
 </div>
 
 <!-- ===== FOOTER WITH NEON NAME ===== -->
@@ -638,40 +698,63 @@ function recordRecentlyWatched(url, title) {
   saveContinueWatching();
 }
 
+// ==================== PAGINATION (20 PER PAGE + SEE MORE + BACK) ====================
+const MOVIES_PER_PAGE = 20;
+let currentPage = 1;
+let totalPages = 1;
+
+function nextMoviePage() {
+  if (currentPage < totalPages) {
+    currentPage++;
+    applyFilterAndSort(false);
+    document.querySelector('.section-header').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function prevMoviePage() {
+  if (currentPage > 1) {
+    currentPage--;
+    applyFilterAndSort(false);
+    document.querySelector('.section-header').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function updatePaginationControls(totalMatched) {
+  const seeMoreBtn = document.getElementById('seeMoreBtn');
+  const backBtn = document.getElementById('backPageBtn');
+  const pageInfo = document.getElementById('pageInfo');
+
+  totalPages = Math.max(1, Math.ceil(totalMatched / MOVIES_PER_PAGE));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  if (totalMatched === 0) {
+    pageInfo.textContent = 'Page 0 of 0';
+    backBtn.disabled = true;
+    seeMoreBtn.disabled = true;
+    return;
+  }
+
+  const startIdx = (currentPage - 1) * MOVIES_PER_PAGE + 1;
+  const endIdx = Math.min(currentPage * MOVIES_PER_PAGE, totalMatched);
+
+  pageInfo.textContent = `Showing ${startIdx}–${endIdx} of ${totalMatched} (Page ${currentPage}/${totalPages})`;
+  backBtn.disabled = currentPage <= 1;
+  seeMoreBtn.disabled = currentPage >= totalPages;
+}
+
 // ==================== ADVANCED SEARCH & FILTER ====================
 let currentFilter = 'all';
 let currentSort = 'default';
 
-function applyFilterAndSort() {
+function applyFilterAndSort(resetPage = false) {
+  if (resetPage) {
+    currentPage = 1;
+  }
+
   const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
-  const cards = document.querySelectorAll('#movieGrid .stream-option, #movieGrid .iframe-option');
-  let visibleCount = 0;
-
-  cards.forEach(card => {
-    const title = card.dataset.title.toLowerCase();
-    let show = true;
-
-    if (searchTerm && !title.includes(searchTerm)) show = false;
-
-    if (show && currentFilter !== 'all') {
-      if (currentFilter === 'favorites') {
-        if (!favorites.includes(card.dataset.title)) show = false;
-      } else if (currentFilter === 'recent') {
-        if (!recentlyWatched.some(item => item.title === card.dataset.title)) show = false;
-      } else if (currentFilter === 'continue') {
-        if (!continueWatching.some(item => item.title === card.dataset.title && item.progress < (item.duration || Infinity))) show = false;
-      } else {
-        const genre = card.dataset.genre || '';
-        if (!genre.toLowerCase().includes(currentFilter)) show = false;
-      }
-    }
-
-    card.classList.toggle('hidden-card', !show);
-    if (show) visibleCount++;
-  });
-
   const grid = document.getElementById('movieGrid');
   const allCards = Array.from(grid.querySelectorAll('.stream-option, .iframe-option'));
+
   if (currentSort !== 'default') {
     allCards.sort((a, b) => {
       const titleA = (a.dataset.title || '').toLowerCase();
@@ -689,23 +772,63 @@ function applyFilterAndSort() {
     allCards.forEach(card => grid.appendChild(card));
   }
 
-  document.getElementById('movie-count').textContent = `${visibleCount} titles`;
+  const matchedCards = allCards.filter(card => {
+    const title = (card.dataset.title || '').toLowerCase();
+    let matches = true;
+
+    if (searchTerm && !title.includes(searchTerm)) matches = false;
+
+    if (matches && currentFilter !== 'all') {
+      if (currentFilter === 'favorites') {
+        if (!favorites.includes(card.dataset.title)) matches = false;
+      } else if (currentFilter === 'recent') {
+        if (!recentlyWatched.some(item => item.title === card.dataset.title)) matches = false;
+      } else if (currentFilter === 'continue') {
+        if (!continueWatching.some(item => item.title === card.dataset.title && item.progress < (item.duration || Infinity))) matches = false;
+      } else {
+        const genre = card.dataset.genre || '';
+        if (!genre.toLowerCase().includes(currentFilter)) matches = false;
+      }
+    }
+
+    return matches;
+  });
+
+  const totalMatched = matchedCards.length;
+  totalPages = Math.max(1, Math.ceil(totalMatched / MOVIES_PER_PAGE));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const startIndex = (currentPage - 1) * MOVIES_PER_PAGE;
+  const endIndex = startIndex + MOVIES_PER_PAGE;
+  const pageCardsSet = new Set(matchedCards.slice(startIndex, endIndex));
+
+  let visibleOnPage = 0;
+  allCards.forEach(card => {
+    const show = pageCardsSet.has(card);
+    card.classList.toggle('hidden-card', !show);
+    if (show) visibleOnPage++;
+  });
+
+  document.getElementById('movie-count').textContent = `${visibleOnPage} shown / ${totalMatched} total`;
+  updatePaginationControls(totalMatched);
 }
 
-document.getElementById('searchInput').addEventListener('input', applyFilterAndSort);
+document.getElementById('searchInput').addEventListener('input', function() {
+  applyFilterAndSort(true);
+});
 
 document.querySelectorAll('.filter-btn').forEach(btn => {
   btn.addEventListener('click', function() {
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
     this.classList.add('active');
     currentFilter = this.dataset.filter;
-    applyFilterAndSort();
+    applyFilterAndSort(true);
   });
 });
 
 document.getElementById('sortSelect').addEventListener('change', function() {
   currentSort = this.value;
-  applyFilterAndSort();
+  applyFilterAndSort(true);
 });
 
 // ==================== INIT ====================
@@ -791,7 +914,6 @@ fetch(MOVIE_DATA_HTML_URL, { cache: "no-store" })
       scriptEl.textContent = dataScript.textContent;
       document.body.appendChild(scriptEl);
     } else {
-      // Agar Movie-2 page mein bina id ke <script> hai to uska code run karein
       const scripts = Array.from(doc.querySelectorAll("script"));
       const targetScript = scripts.find(s => s.textContent.includes("renderProtectedMovies"));
       if (targetScript) {
@@ -807,7 +929,7 @@ fetch(MOVIE_DATA_HTML_URL, { cache: "no-store" })
       renderProtectedMovies();
     }
     updateFavoriteButtons();
-    applyFilterAndSort();
+    applyFilterAndSort(true);
   })
   .catch((err) => {
     console.error(err);
