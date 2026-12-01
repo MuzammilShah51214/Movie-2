@@ -22,25 +22,87 @@
     content: none !important;
   }
 
-  /* ===== HERO POSTER IMAGE STYLING ===== */
-  .hero-bg-img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    z-index: 0;
-    opacity: 0.9;
-  }
-
-  .hero-content {
-    z-index: 3 !important;
+  /* ===== 5-BANNER FULL-SIZE CAROUSEL STYLING ===== */
+  .hero-banner {
     position: relative;
+    overflow: hidden;
+    background: #06060a;
+    border-radius: 16px;
+    min-height: 195px;
+    height: 220px;
   }
 
   .hero-banner::before {
-    z-index: 1 !important;
-    background: linear-gradient(to top, rgba(6, 6, 10, 0.9) 0%, rgba(6, 6, 10, 0.3) 100%) !important;
+    display: none !important;
+    content: none !important;
+  }
+
+  .hero-slider-track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+    z-index: 0;
+  }
+
+  .hero-slide {
+    position: relative;
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .hero-slide-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+    opacity: 0.92;
+  }
+
+  .hero-slide-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(6, 6, 10, 0.88) 0%, rgba(6, 6, 10, 0.25) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 3 !important;
+  }
+
+  .hero-dots {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 4;
+  }
+
+  .hero-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.38);
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+
+  .hero-dot.active {
+    width: 22px;
+    background: linear-gradient(135deg, #00e0ff 0%, #a855f7 100%);
+    box-shadow: 0 0 10px rgba(0, 224, 255, 0.7);
   }
 
   /* ===== WATCHING LABEL OVER POSTER ===== */
@@ -295,13 +357,14 @@
 <!-- ===== CONTENT AREA ===== -->
 <div class="content">
 
-  <!-- ===== HERO BANNER ===== -->
-  <div class="hero-banner">
-    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR9GbfVwI_RjjnM0_W0T1bhNZre9ibFhfdP9GZycQ_N4g&s=10" alt="Cinema Background" class="hero-bg-img">
+  <!-- ===== 5-BANNER AUTO-SCROLLING HERO CAROUSEL ===== -->
+  <div class="hero-banner" id="heroBanner">
+    <div class="hero-slider-track" id="heroSliderTrack"></div>
     <div class="hero-content">
       <h2>Pakistani Cinema</h2>
       <span class="hero-badge">✦ Premium Movies ✦</span>
     </div>
+    <div class="hero-dots" id="heroDots"></div>
   </div>
 
   <!-- ===== SEARCH & FILTER BAR ===== -->
@@ -357,6 +420,100 @@
 </footer>
 
 <script>
+// ==================== 5-BANNER AUTO-SCROLL CAROUSEL ====================
+const HERO_BANNERS = [
+  { image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR9GbfVwI_RjjnM0_W0T1bhNZre9ibFhfdP9GZycQ_N4g&s=10", alt: "Banner 1" },
+  { image: "https://i.ytimg.com/vi/7ajFOWLmEMQ/maxresdefault.jpg", alt: "Banner 2" },
+  { image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSOr31pwU2XTWevpLakWlF8KRXnVWcm7xIKgnz2r2g1zfFBdmk9r7FMUUE&s=10", alt: "Banner 3" },
+  { image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4ThpE73u2t6qycahudf4DRLivdx7S0RCTnpqrSOZsERjYVS7YwCjIB6w&s=10", alt: "Banner 4" },
+  { image: "https://i.ytimg.com/vi/nykdL8K1JgA/maxresdefault.jpg", alt: "Banner 5" }
+];
+
+let heroIndex = 0;
+let heroTimer = null;
+
+function initHeroCarousel() {
+  const track = document.getElementById("heroSliderTrack");
+  const dotsWrap = document.getElementById("heroDots");
+  const bannerBox = document.getElementById("heroBanner");
+  if (!track || !dotsWrap || HERO_BANNERS.length === 0) return;
+
+  track.innerHTML = "";
+  dotsWrap.innerHTML = "";
+
+  HERO_BANNERS.forEach((item, idx) => {
+    const slide = document.createElement("div");
+    slide.className = "hero-slide";
+
+    const img = document.createElement("img");
+    img.src = item.image;
+    img.alt = item.alt || `Banner ${idx + 1}`;
+    img.className = "hero-slide-img";
+
+    const overlay = document.createElement("div");
+    overlay.className = "hero-slide-overlay";
+
+    slide.appendChild(img);
+    slide.appendChild(overlay);
+    track.appendChild(slide);
+
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "hero-dot" + (idx === 0 ? " active" : "");
+    dot.setAttribute("aria-label", `Go to banner ${idx + 1}`);
+    dot.addEventListener("click", () => {
+      goToHeroSlide(idx);
+      restartHeroAutoScroll();
+    });
+    dotsWrap.appendChild(dot);
+  });
+
+  if (bannerBox) {
+    bannerBox.addEventListener("mouseenter", stopHeroAutoScroll);
+    bannerBox.addEventListener("mouseleave", startHeroAutoScroll);
+  }
+
+  goToHeroSlide(0);
+  startHeroAutoScroll();
+}
+
+function goToHeroSlide(index) {
+  const track = document.getElementById("heroSliderTrack");
+  const dots = document.querySelectorAll("#heroDots .hero-dot");
+  if (!track || HERO_BANNERS.length === 0) return;
+
+  heroIndex = ((index % HERO_BANNERS.length) + HERO_BANNERS.length) % HERO_BANNERS.length;
+  track.style.transform = `translateX(-${heroIndex * 100}%)`;
+
+  dots.forEach((dot, i) => {
+    dot.classList.toggle("active", i === heroIndex);
+  });
+}
+
+function nextHeroSlide() {
+  goToHeroSlide(heroIndex + 1);
+}
+
+function startHeroAutoScroll() {
+  stopHeroAutoScroll();
+  if (HERO_BANNERS.length > 1) {
+    heroTimer = setInterval(nextHeroSlide, 4000);
+  }
+}
+
+function stopHeroAutoScroll() {
+  if (heroTimer) {
+    clearInterval(heroTimer);
+    heroTimer = null;
+  }
+}
+
+function restartHeroAutoScroll() {
+  startHeroAutoScroll();
+}
+
+initHeroCarousel();
+
 // ==================== JW PLAYER ====================
 const channels = [
   { url: 'https://d1jfc1x2reg057.cloudfront.net/titan/_definst_/vidly_vod/content/smil:video/pakistani/parey_hut_love-2019/movie/Parey_Hut_Love_update_04.smil/index.m3u8', name: 'Parey Hut Love' },
